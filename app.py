@@ -134,7 +134,7 @@ if st.button("Predict", type="primary"):
             "Please check the model and passenger details."
         )
     except Exception as e:
-    st.error(f"Error: {type(e).__name__}: {e}")
+        st.error(f"Error: {type(e).__name__}: {e}")
 
 
 # ------------------------------------------
