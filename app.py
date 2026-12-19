@@ -2,11 +2,10 @@
 import streamlit as st
 import pandas as pd
 import joblib
-import os
 
-# ==========================================
-# 1. PAGE CONFIGURATION
-# ==========================================
+# ------------------------------------------
+# PAGE CONFIGURATION
+# ------------------------------------------
 
 st.set_page_config(
     page_title="Titanic Survival Predictor",
@@ -16,163 +15,142 @@ st.set_page_config(
 
 FEATURES = ["pclass", "sex", "age", "fare"]
 
-# ==========================================
-# 2. LOAD TRAINED MODEL
-# ==========================================
+# ------------------------------------------
+# LOAD MODEL ONCE USING CACHE
+# ------------------------------------------
 
 @st.cache_resource
 def load_model():
-    if not os.path.exists("model.joblib"):
-        raise FileNotFoundError(
-            "model.joblib is not present in the project folder."
-        )
-
     return joblib.load("model.joblib")
 
-# ==========================================
-# 3. APPLICATION TITLE
-# ==========================================
+# ------------------------------------------
+# APPLICATION TITLE
+# ------------------------------------------
 
 st.title("🚢 Titanic Survival Predictor")
 
 st.write(
-    "Enter passenger details to predict the "
-    "probability of survival using Machine Learning."
+    "Would this passenger have survived? "
+    "Enter passenger details to get a prediction."
 )
 
-st.info(
-    "This application uses a Decision Tree Classifier "
-    "trained on the Titanic dataset."
+st.caption(
+    "An educational machine learning model trained "
+    "on the historical Titanic passenger dataset."
 )
 
 st.divider()
 
-# ==========================================
-# 4. PASSENGER INPUTS
-# ==========================================
+# ------------------------------------------
+# INPUT SECTION
+# ------------------------------------------
 
-st.header("Passenger Information")
+st.subheader("Passenger Details")
 
 pclass = st.selectbox(
-    "Passenger Ticket Class",
-    options=[1, 2, 3],
-    index=0
+    "Ticket class",
+    [1, 2, 3]
 )
 
 sex = st.radio(
-    "Gender",
-    options=["female", "male"],
+    "Sex",
+    ["female", "male"],
     horizontal=True
 )
 
-age = st.number_input(
-    "Passenger Age",
+age = st.slider(
+    "Age",
     min_value=1,
-    max_value=100,
-    value=25,
-    step=1
+    max_value=80,
+    value=30
 )
 
-fare = st.number_input(
-    "Ticket Fare",
-    min_value=0.0,
-    max_value=1000.0,
-    value=100.0,
-    step=1.0
+fare = st.slider(
+    "Fare paid",
+    min_value=0,
+    max_value=500,
+    value=30
 )
 
-st.divider()
+# ------------------------------------------
+# PREDICTION
+# ------------------------------------------
 
-# ==========================================
-# 5. PREDICTION
-# ==========================================
-
-if st.button("Predict Survival", type="primary"):
+if st.button("Predict", type="primary"):
 
     try:
-        # Load trained model
         model = load_model()
 
-        # Encode gender exactly as in training
+        # Encode sex exactly as in model training
         sex_value = 1 if sex == "female" else 0
 
-        # Create input DataFrame
+        # Keep the exact training feature order
         input_data = pd.DataFrame(
             [[pclass, sex_value, age, fare]],
             columns=FEATURES
         )
 
-        # Check input values
-        if input_data.isnull().values.any():
+        # Validate input
+        if input_data.isnull().any().any():
             st.error("Please enter valid passenger details.")
+            st.stop()
 
-        else:
-            # Predict survival
-            prediction = model.predict(input_data)[0]
+        # Get survival probability
+        probabilities = model.predict_proba(input_data)[0]
 
-            # Calculate survival probability
-            probabilities = model.predict_proba(input_data)[0]
+        classes = list(model.classes_)
+        survival_index = classes.index(1)
 
-            class_index = list(model.classes_).index(1)
+        chance = probabilities[survival_index]
 
-            survival_probability = probabilities[class_index]
+        # Get predicted class
+        prediction = model.predict(input_data)[0]
 
-            # Display prediction
-            st.subheader("Prediction Result")
+        # Display results
+        st.divider()
+        st.subheader("Prediction Result")
 
-            st.metric(
-                label="Estimated Survival Probability",
-                value=f"{survival_probability:.2%}"
-            )
-
-            st.progress(float(survival_probability))
-
-            if prediction == 1:
-                st.success(
-                    "Prediction: Passenger is likely to survive."
-                )
-            else:
-                st.error(
-                    "Prediction: Passenger is unlikely to survive."
-                )
-
-            # Display entered information
-            st.subheader("Passenger Details")
-
-            st.write("Ticket Class:", pclass)
-            st.write("Gender:", sex)
-            st.write("Age:", age)
-            st.write("Fare:", fare)
-
-    except FileNotFoundError as error:
-        st.error(str(error))
-
-    except Exception as error:
-        st.error(
-            f"Prediction Error: {type(error).__name__}: {error}"
+        st.metric(
+            "Estimated chance of survival",
+            f"{chance:.0%}"
         )
 
-# ==========================================
-# 6. ABOUT SECTION
-# ==========================================
+        st.progress(float(chance))
+
+        if prediction == 1:
+            st.success("The model predicts that the passenger survived.")
+        else:
+            st.warning("The model predicts that the passenger did not survive.")
+
+    except FileNotFoundError:
+        st.error(
+            "The model file is missing. "
+            "Please place model.joblib in the project folder."
+        )
+
+    except (ValueError, KeyError, IndexError):
+        st.error(
+            "The input could not be processed. "
+            "Please check the model and passenger details."
+        )
+    except Exception as e:
+        st.error(f"Error: {type(e).__name__}: {e}")
+
+
+# ------------------------------------------
+# ABOUT THE MODEL
+# ------------------------------------------
 
 st.divider()
 
-st.header("About the Project")
+st.subheader("About This Model")
 
 st.write(
-    "This project demonstrates an interactive Machine "
-    "Learning application using Streamlit."
-)
-
-st.write(
-    "A Decision Tree Classifier is used to estimate "
-    "passenger survival based on ticket class, gender, "
-    "age and fare."
+    "This application uses a Decision Tree Classifier "
+    "trained on the Titanic passenger dataset."
 )
 
 st.caption(
-    "Educational demonstration using historical Titanic data. "
-    "Predictions are estimates, not historical facts about "
-    "an individual passenger."
+    "This is an educational example. "
+    "It describes a historical dataset and is not advice."
 )
